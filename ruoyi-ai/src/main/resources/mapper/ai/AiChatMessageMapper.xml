@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.ai.mapper.AiChatMessageMapper">
+
+    <resultMap type="com.ruoyi.ai.domain.AiChatMessage" id="AiChatMessageResult">
+        <id property="id" column="id"/>
+        <result property="sessionId" column="session_id"/>
+        <result property="assistantId" column="assistant_id"/>
+        <result property="assistantName" column="assistant_name"/>
+        <result property="userId" column="user_id"/>
+        <result property="userName" column="user_name"/>
+        <result property="modelId" column="model_id"/>
+        <result property="modelName" column="model_name"/>
+        <result property="apiConfigId" column="api_config_id"/>
+        <result property="question" column="question"/>
+        <result property="answer" column="answer"/>
+        <result property="promptTokens" column="prompt_tokens"/>
+        <result property="completionTokens" column="completion_tokens"/>
+        <result property="totalTokens" column="total_tokens"/>
+        <result property="cost" column="cost"/>
+        <result property="messageTime" column="message_time"/>
+        <result property="ipaddr" column="ipaddr"/>
+        <result property="status" column="status"/>
+        <result property="errorMsg" column="error_msg"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <!-- 动态表名处理，需要在传入参数中设置tableName -->
+    <sql id="dynamicTableName">
+        <if test="tableName != null and tableName != ''">
+            ${tableName}
+        </if>
+        <if test="tableName == null or tableName == ''">
+            ai_chat_message_${@java.time.LocalDate@now().format(@java.time.format.DateTimeFormatter@ofPattern("yyyy_MM"))}
+        </if>
+    </sql>
+
+    <!-- 插入消息（动态表名） -->
+    <insert id="insertMessage" parameterType="com.ruoyi.ai.domain.AiChatMessage">
+        INSERT INTO <include refid="dynamicTableName"/> (
+        session_id, assistant_id, assistant_name, user_id, user_name,
+        model_id, model_name, api_config_id, question, answer,
+        prompt_tokens, completion_tokens, total_tokens, cost,
+        message_time, ipaddr, status, error_msg, create_time
+        ) VALUES (
+        #{sessionId}, #{assistantId}, #{assistantName}, #{userId}, #{userName},
+        #{modelId}, #{modelName}, #{apiConfigId}, #{question}, #{answer},
+        #{promptTokens}, #{completionTokens}, #{totalTokens}, #{cost},
+        #{messageTime}, #{ipaddr}, #{status}, #{errorMsg}, #{createTime}
+        )
+    </insert>
+
+    <!-- 根据会话ID查询消息（动态表名） -->
+    <select id="selectMessagesBySessionId" parameterType="map" resultMap="AiChatMessageResult">
+        SELECT id, session_id, assistant_id, assistant_name, user_id, user_name,
+        model_id, model_name, api_config_id, question, answer,
+        prompt_tokens, completion_tokens, total_tokens, cost,
+        message_time, ipaddr, status, error_msg, create_time
+        FROM <include refid="dynamicTableName"/>
+        WHERE session_id = #{sessionId}
+        ORDER BY message_time ASC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 根据时间范围查询消息（跨表查询） -->
+    <select id="selectMessagesByTimeRange" parameterType="map" resultMap="AiChatMessageResult">
+        <foreach collection="tableNames" item="tableName" separator="UNION ALL">
+            SELECT id, session_id, assistant_id, assistant_name, user_id, user_name,
+            model_id, model_name, api_config_id, question, answer,
+            prompt_tokens, completion_tokens, total_tokens, cost,
+            message_time, ipaddr, status, error_msg, create_time
+            FROM ${tableName}
+            WHERE message_time BETWEEN #{startTime} AND #{endTime}
+            <if test="assistantId != null">
+                AND assistant_id = #{assistantId}
+            </if>
+            <if test="userId != null">
+                AND user_id = #{userId}
+            </if>
+        </foreach>
+        ORDER BY message_time DESC
+    </select>
+
+    <!-- 查询会话列表（去重） -->
+    <select id="selectSessionList" parameterType="map" resultType="com.ruoyi.ai.domain.AiChatSession">
+        SELECT
+        session_id as sessionId,
+        MAX(assistant_id) as assistantId,
+        MAX(assistant_name) as assistantName,
+        MAX(user_id) as userId,
+        MAX(user_name) as userName,
+        MIN(message_time) as startTime,
+        MAX(message_time) as lastTime,
+        COUNT(*) as messageCount
+        FROM <include refid="dynamicTableName"/>
+        WHERE 1=1
+        <if test="userId != null">
+            AND user_id = #{userId}
+        </if>
+        <if test="assistantId != null">
+            AND assistant_id = #{assistantId}
+        </if>
+        GROUP BY session_id
+        ORDER BY lastTime DESC
+    </select>
+
+    <!-- 统计Token使用量 -->
+    <select id="sumTokensByDate" parameterType="map" resultType="map">
+        SELECT
+        DATE_FORMAT(message_time, '%Y-%m-%d') as date,
+        SUM(prompt_tokens) as total_prompt_tokens,
+        SUM(completion_tokens) as total_completion_tokens,
+        SUM(total_tokens) as total_tokens,
+        SUM(cost) as total_cost
+        FROM <include refid="dynamicTableName"/>
+        WHERE message_time BETWEEN #{startTime} AND #{endTime}
+        <if test="assistantId != null">
+            AND assistant_id = #{assistantId}
+        </if>
+        GROUP BY DATE_FORMAT(message_time, '%Y-%m-%d')
+        ORDER BY date DESC
+    </select>
+
+    <!-- 统计API调用情况 -->
+    <select id="sumApiCalls" parameterType="map" resultType="map">
+        SELECT
+        api_config_id,
+        COUNT(*) as call_count,
+        SUM(prompt_tokens) as total_prompt_tokens,
+        SUM(completion_tokens) as total_completion_tokens,
+        SUM(cost) as total_cost
+        FROM <include refid="dynamicTableName"/>
+        WHERE message_time BETWEEN #{startTime} AND #{endTime}
+        GROUP BY api_config_id
+    </select>
+
+    <!-- 删除过期数据（用于定时任务） -->
+    <delete id="deleteExpiredMessages" parameterType="map">
+        DELETE FROM ${tableName}
+        WHERE message_time &lt; #{expireTime}
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </delete>
+
+    <!-- 批量插入（用于数据迁移） -->
+    <insert id="batchInsertMessages" parameterType="list">
+        INSERT INTO ${targetTable} (
+        session_id, assistant_id, assistant_name, user_id, user_name,
+        model_id, model_name, api_config_id, question, answer,
+        prompt_tokens, completion_tokens, total_tokens, cost,
+        message_time, ipaddr, status, error_msg, create_time
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+            #{item.sessionId}, #{item.assistantId}, #{item.assistantName},
+            #{item.userId}, #{item.userName}, #{item.modelId},
+            #{item.modelName}, #{item.apiConfigId}, #{item.question},
+            #{item.answer}, #{item.promptTokens}, #{item.completionTokens},
+            #{item.totalTokens}, #{item.cost}, #{item.messageTime},
+            #{item.ipaddr}, #{item.status}, #{item.errorMsg}, #{item.createTime}
+            )
+        </foreach>
+    </insert>
+
+    <!-- 检查表是否存在 -->
+    <select id="checkTableExists" parameterType="String" resultType="int">
+        SELECT COUNT(*)
+        FROM information_schema.tables
+        WHERE table_schema = database()
+          AND table_name = #{tableName}
+    </select>
+
+    <!-- 创建新表（基于模板） -->
+    <update id="createTable" parameterType="String">
+        CREATE TABLE ${newTableName} LIKE ai_chat_message_template
+    </update>
+
+    <!-- 获取所有分表列表 -->
+    <select id="listTables" resultType="string">
+        SELECT table_name
+        FROM information_schema.tables
+        WHERE table_schema = database()
+          AND table_name LIKE 'ai_chat_message_%'
+        ORDER BY table_name DESC
+    </select>
+
+    <!-- 获取会话详情 -->
+    <select id="getSessionDetail" parameterType="string" resultType="com.ruoyi.ai.domain.AiChatSession">
+        SELECT
+            session_id as sessionId,
+            MAX(assistant_id) as assistantId,
+            MAX(assistant_name) as assistantName,
+            MAX(user_id) as userId,
+            MAX(user_name) as userName,
+            MIN(message_time) as startTime,
+            MAX(message_time) as lastTime,
+            COUNT(*) as messageCount,
+            SUM(total_tokens) as totalTokens,
+            SUM(cost) as totalCost
+        FROM ${tableName}
+        WHERE session_id = #{sessionId}
+        GROUP BY session_id
+    </select>
+
+    <!-- 删除会话消息 -->
+    <delete id="deleteBySessionId">
+        DELETE FROM ${tableName}
+        WHERE session_id = #{sessionId}
+    </delete>
+</mapper>

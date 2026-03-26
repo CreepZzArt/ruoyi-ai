@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.ai.mapper.AiModelMapper">
+
+    <resultMap type="com.ruoyi.ai.domain.AiModel" id="AiModelResult">
+        <id property="id" column="id"/>
+        <result property="factoryId" column="factory_id"/>
+        <result property="modelName" column="model_name"/>
+        <result property="modelCode" column="model_code"/>
+        <result property="modelType" column="model_type"/>
+        <result property="inputPrice" column="input_price"/>
+        <result property="outputPrice" column="output_price"/>
+        <result property="maxContext" column="max_context"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="createBy" column="create_by"/>
+        <result property="updateBy" column="update_by"/>
+        <!-- 关联查询厂商信息 -->
+        <association property="factory" javaType="com.ruoyi.ai.domain.AiFactory">
+            <id property="id" column="factory_id"/>
+            <result property="factoryName" column="factory_name"/>
+            <result property="factoryCode" column="factory_code"/>
+        </association>
+    </resultMap>
+
+    <sql id="selectAiModelVo">
+        select m.id, m.factory_id, m.model_name, m.model_code, m.model_type,
+               m.input_price, m.output_price, m.max_context, m.status,
+               m.create_time, m.update_time, m.create_by, m.update_by,
+               f.factory_name, f.factory_code
+        from ai_model m
+                 left join ai_factory f on m.factory_id = f.id
+    </sql>
+
+    <!-- 查询模型列表 -->
+    <select id="selectAiModelList" parameterType="com.ruoyi.ai.domain.AiModel" resultMap="AiModelResult">
+        <include refid="selectAiModelVo"/>
+        <where>
+            <if test="factoryId != null">
+                AND m.factory_id = #{factoryId}
+            </if>
+            <if test="modelName != null and modelName != ''">
+                AND m.model_name like concat('%', #{modelName}, '%')
+            </if>
+            <if test="modelCode != null and modelCode != ''">
+                AND m.model_code = #{modelCode}
+            </if>
+            <if test="modelType != null and modelType != ''">
+                AND m.model_type = #{modelType}
+            </if>
+            <if test="status != null and status != ''">
+                AND m.status = #{status}
+            </if>
+        </where>
+        order by m.factory_id, m.model_name
+    </select>
+
+    <!-- 根据厂商ID查询模型 -->
+    <select id="selectModelsByFactoryId" parameterType="Long" resultMap="AiModelResult">
+        <include refid="selectAiModelVo"/>
+        where m.factory_id = #{factoryId} and m.status = '0'
+        order by m.model_name
+    </select>
+
+    <!-- 根据ID查询模型 -->
+    <select id="selectAiModelById" parameterType="Long" resultMap="AiModelResult">
+        <include refid="selectAiModelVo"/>
+        where m.id = #{id}
+    </select>
+
+    <!-- 根据厂商ID和模型编码查询 -->
+    <select id="selectAiModelByCode" parameterType="map" resultMap="AiModelResult">
+        <include refid="selectAiModelVo"/>
+        where m.factory_id = #{factoryId} and m.model_code = #{modelCode}
+    </select>
+
+    <!-- 新增模型 -->
+    <insert id="insertAiModel" parameterType="com.ruoyi.ai.domain.AiModel" useGeneratedKeys="true" keyProperty="id">
+        insert into ai_model (
+        <if test="factoryId != null">factory_id,</if>
+        <if test="modelName != null and modelName != ''">model_name,</if>
+        <if test="modelCode != null and modelCode != ''">model_code,</if>
+        <if test="modelType != null">model_type,</if>
+        <if test="inputPrice != null">input_price,</if>
+        <if test="outputPrice != null">output_price,</if>
+        <if test="maxContext != null">max_context,</if>
+        <if test="status != null">status,</if>
+        <if test="createBy != null">create_by,</if>
+        create_time
+        ) values (
+        <if test="factoryId != null">#{factoryId},</if>
+        <if test="modelName != null and modelName != ''">#{modelName},</if>
+        <if test="modelCode != null and modelCode != ''">#{modelCode},</if>
+        <if test="modelType != null">#{modelType},</if>
+        <if test="inputPrice != null">#{inputPrice},</if>
+        <if test="outputPrice != null">#{outputPrice},</if>
+        <if test="maxContext != null">#{maxContext},</if>
+        <if test="status != null">#{status},</if>
+        <if test="createBy != null">#{createBy},</if>
+        sysdate()
+        )
+    </insert>
+
+    <!-- 修改模型 -->
+    <update id="updateAiModel" parameterType="com.ruoyi.ai.domain.AiModel">
+        update ai_model
+        <set>
+            <if test="factoryId != null">factory_id = #{factoryId},</if>
+            <if test="modelName != null and modelName != ''">model_name = #{modelName},</if>
+            <if test="modelCode != null and modelCode != ''">model_code = #{modelCode},</if>
+            <if test="modelType != null">model_type = #{modelType},</if>
+            <if test="inputPrice != null">input_price = #{inputPrice},</if>
+            <if test="outputPrice != null">output_price = #{outputPrice},</if>
+            <if test="maxContext != null">max_context = #{maxContext},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+    <!-- 删除模型 -->
+    <delete id="deleteAiModelById" parameterType="Long">
+        delete from ai_model where id = #{id}
+    </delete>
+
+    <!-- 批量删除模型 -->
+    <delete id="deleteAiModelByIds" parameterType="String">
+        delete from ai_model where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 根据厂商ID删除模型 -->
+    <delete id="deleteAiModelByFactoryId" parameterType="Long">
+        delete from ai_model where factory_id = #{factoryId}
+    </delete>
+
+    <!-- 校验模型编码是否唯一 -->
+    <select id="checkModelCodeUnique" parameterType="map" resultType="int">
+        select count(*) from ai_model
+        where factory_id = #{factoryId} and model_code = #{modelCode}
+        <if test="id != null">
+            and id != #{id}
+        </if>
+    </select>
+</mapper>

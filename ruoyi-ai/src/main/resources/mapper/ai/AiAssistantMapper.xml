@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.ai.mapper.AiAssistantMapper">
+
+    <resultMap type="com.ruoyi.ai.domain.AiAssistant" id="AiAssistantResult">
+        <id property="id" column="id"/>
+        <result property="assistantName" column="assistant_name"/>
+        <result property="assistantCode" column="assistant_code"/>
+        <result property="enabled" column="enabled"/>
+        <result property="promptTemplate" column="prompt_template"/>
+        <result property="modelId" column="model_id"/>
+        <result property="apiConfigId" column="api_config_id"/>
+        <result property="maxTokens" column="max_tokens"/>
+        <result property="temperature" column="temperature"/>
+        <result property="welcomeMsg" column="welcome_msg"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="createBy" column="create_by"/>
+        <result property="updateBy" column="update_by"/>
+        <!-- 关联查询模型信息 -->
+        <association property="model" javaType="com.ruoyi.ai.domain.AiModel">
+            <id property="id" column="model_id"/>
+            <result property="modelName" column="model_name"/>
+            <result property="modelCode" column="model_code"/>
+            <result property="factoryId" column="factory_id"/>
+            <result property="inputPrice" column="input_price"/>
+            <result property="outputPrice" column="output_price"/>
+            <result property="maxContext" column="max_context"/>
+        </association>
+        <!-- 关联查询API配置信息 -->
+        <association property="apiConfig" javaType="com.ruoyi.ai.domain.AiApiConfig">
+            <id property="id" column="api_config_id"/>
+            <result property="configName" column="config_name"/>
+            <result property="factoryId" column="c_factory_id"/>
+            <result property="apiKey" column="api_key"/>
+        </association>
+        <!-- 关联查询厂商信息 -->
+        <association property="factory" javaType="com.ruoyi.ai.domain.AiFactory">
+            <id property="id" column="f_id"/>
+            <result property="factoryName" column="factory_name"/>
+            <result property="factoryCode" column="factory_code"/>
+        </association>
+    </resultMap>
+
+    <sql id="selectAiAssistantVo">
+        select a.id, a.assistant_name, a.assistant_code, a.enabled,
+               a.prompt_template, a.model_id, a.api_config_id,
+               a.max_tokens, a.temperature, a.welcome_msg,
+               a.create_time, a.update_time, a.create_by, a.update_by,
+               m.model_name, m.model_code, m.max_context,
+               m.input_price, m.output_price,
+               c.config_name, c.api_key, c.factory_id as c_factory_id,
+               f.id as f_id, f.factory_name, f.factory_code
+        from ai_assistant a
+                 left join ai_model m on a.model_id = m.id
+                 left join ai_api_config c on a.api_config_id = c.id
+                 left join ai_factory f on m.factory_id = f.id
+    </sql>
+
+    <!-- 查询助手列表 -->
+    <select id="selectAiAssistantList" parameterType="com.ruoyi.ai.domain.AiAssistant" resultMap="AiAssistantResult">
+        <include refid="selectAiAssistantVo"/>
+        <where>
+            <if test="assistantName != null and assistantName != ''">
+                AND a.assistant_name like concat('%', #{assistantName}, '%')
+            </if>
+            <if test="assistantCode != null and assistantCode != ''">
+                AND a.assistant_code = #{assistantCode}
+            </if>
+            <if test="enabled != null and enabled != ''">
+                AND a.enabled = #{enabled}
+            </if>
+            <if test="modelId != null">
+                AND a.model_id = #{modelId}
+            </if>
+            <if test="apiConfigId != null">
+                AND a.api_config_id = #{apiConfigId}
+            </if>
+        </where>
+        order by a.create_time desc
+    </select>
+
+    <!-- 查询所有启用的助手 -->
+    <select id="selectAllEnabledAssistant" resultMap="AiAssistantResult">
+        <include refid="selectAiAssistantVo"/>
+        where a.enabled = '0'
+        order by a.create_time desc
+    </select>
+
+    <!-- 根据ID查询助手 -->
+    <select id="selectAiAssistantById" parameterType="Long" resultMap="AiAssistantResult">
+        <include refid="selectAiAssistantVo"/>
+        where a.id = #{id}
+    </select>
+
+    <!-- 根据编码查询助手 -->
+    <select id="selectAiAssistantByCode" parameterType="String" resultMap="AiAssistantResult">
+        <include refid="selectAiAssistantVo"/>
+        where a.assistant_code = #{assistantCode}
+    </select>
+
+    <!-- 新增助手 -->
+    <insert id="insertAiAssistant" parameterType="com.ruoyi.ai.domain.AiAssistant" useGeneratedKeys="true" keyProperty="id">
+        insert into ai_assistant (
+        <if test="assistantName != null and assistantName != ''">assistant_name,</if>
+        <if test="assistantCode != null and assistantCode != ''">assistant_code,</if>
+        <if test="enabled != null">enabled,</if>
+        <if test="promptTemplate != null and promptTemplate != ''">prompt_template,</if>
+        <if test="modelId != null">model_id,</if>
+        <if test="apiConfigId != null">api_config_id,</if>
+        <if test="maxTokens != null">max_tokens,</if>
+        <if test="temperature != null">temperature,</if>
+        <if test="welcomeMsg != null and welcomeMsg != ''">welcome_msg,</if>
+        <if test="createBy != null">create_by,</if>
+        create_time
+        ) values (
+        <if test="assistantName != null and assistantName != ''">#{assistantName},</if>
+        <if test="assistantCode != null and assistantCode != ''">#{assistantCode},</if>
+        <if test="enabled != null">#{enabled},</if>
+        <if test="promptTemplate != null and promptTemplate != ''">#{promptTemplate},</if>
+        <if test="modelId != null">#{modelId},</if>
+        <if test="apiConfigId != null">#{apiConfigId},</if>
+        <if test="maxTokens != null">#{maxTokens},</if>
+        <if test="temperature != null">#{temperature},</if>
+        <if test="welcomeMsg != null and welcomeMsg != ''">#{welcomeMsg},</if>
+        <if test="createBy != null">#{createBy},</if>
+        sysdate()
+        )
+    </insert>
+
+    <!-- 修改助手 -->
+    <update id="updateAiAssistant" parameterType="com.ruoyi.ai.domain.AiAssistant">
+        update ai_assistant
+        <set>
+            <if test="assistantName != null and assistantName != ''">assistant_name = #{assistantName},</if>
+            <if test="assistantCode != null and assistantCode != ''">assistant_code = #{assistantCode},</if>
+            <if test="enabled != null">enabled = #{enabled},</if>
+            <if test="promptTemplate != null">prompt_template = #{promptTemplate},</if>
+            <if test="modelId != null">model_id = #{modelId},</if>
+            <if test="apiConfigId != null">api_config_id = #{apiConfigId},</if>
+            <if test="maxTokens != null">max_tokens = #{maxTokens},</if>
+            <if test="temperature != null">temperature = #{temperature},</if>
+            <if test="welcomeMsg != null">welcome_msg = #{welcomeMsg},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where id = #{id}
+    </update>
+
+    <!-- 删除助手 -->
+    <delete id="deleteAiAssistantById" parameterType="Long">
+        delete from ai_assistant where id = #{id}
+    </delete>
+
+    <!-- 批量删除助手 -->
+    <delete id="deleteAiAssistantByIds" parameterType="String">
+        delete from ai_assistant where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 校验助手编码是否唯一 -->
+    <select id="checkAssistantCodeUnique" parameterType="String" resultType="int">
+        select count(*) from ai_assistant where assistant_code = #{assistantCode}
+    </select>
+
+    <!-- 更新助手状态 -->
+    <update id="updateAssistantStatus">
+        update ai_assistant set enabled = #{enabled}, update_time = sysdate()
+        where id = #{id}
+    </update>
+</mapper>
